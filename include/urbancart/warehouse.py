@@ -62,7 +62,69 @@ def create_tables(conn) -> None:
 def load_sales(conn, business_date: dt.date, batches: dict) -> None:
     """T5. Write sales_lines, rejects and load_audit for this business day. Safe to re-run;
     one transaction."""
-    raise NotImplementedError
+    try:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM urbancart.sales_lines WHERE business_date = %s", (business_date,))
+            cur.execute("DELETE FROM urbancart.rejects WHERE business_date = %s", (business_date,))
+            cur.execute("DELETE FROM urbancart.load_audit WHERE business_date = %s", (business_date,))
+
+            for store_id in sorted(batches):
+                batch = batches[store_id]
+                
+                for row in batch.rows:
+                    cur.execute(
+                        """
+                        INSERT INTO urbancart.sales_lines
+                            (business_date, store_id, receipt_id, line_no, sold_at,
+                            sku, qty, unit_price, discount, amount, payment)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (
+                            business_date,
+                            store_id,
+                            row["receipt_id"],
+                            row["line_no"],
+                            row["sold_at"],
+                            row["sku"],
+                            row["qty"],
+                            row["unit_price"],
+                            row["discount"],
+                            row["amount"],
+                            row["payment"],
+                        )
+                    )
+                
+                for line_number, reason in batch.rejects:
+                    cur.execute(
+                        """
+                        INSERT INTO urbancart.rejects
+                            (business_date, store_id, file_name, line_number, reason)
+                        VALUES (%s, %s, %s, %s, %s)
+                        """,
+                        (business_date, store_id, batch.file_name, line_number, reason),
+                    )
+
+                cur.execute(
+                    """
+                    INSERT INTO urbancart.load_audit
+                        (business_date, store_id, file_name, rows_read,
+                         rows_loaded, rows_rejected, duplicates)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        business_date,
+                        store_id,
+                        batch.file_name,
+                        batch.rows_read,
+                        len(batch.rows),
+                        len(batch.rejects),
+                        batch.duplicates,
+                    ),
+                )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
 
 
 def build_daily_summary(conn, business_date: dt.date) -> None:
