@@ -120,7 +120,7 @@ with DAG(
     # quality gate
     @task
     def check_quality(logical_date=None):
-        from airflow.exceptions import AirflowFailException
+        from airflow.sdk.exceptions import AirflowFailException
         from urbancart import warehouse
         business_date = business_date_of_run(logical_date)
         max_rate = float(Variable.get("urbancart_max_reject_rate", default="0.05"))
