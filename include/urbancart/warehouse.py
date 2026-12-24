@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-from sys import audit
 
 SCHEMA_SQL = """
 CREATE SCHEMA IF NOT EXISTS urbancart;
