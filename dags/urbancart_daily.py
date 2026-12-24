@@ -17,5 +17,41 @@ Your pipeline code is the `urbancart` package in include/ (it's on PYTHONPATH):
     from urbancart import files, transform, warehouse, report
 """
 from __future__ import annotations
+import datetime as dt
+from zoneinfo import ZoneInfo
 
-# TODO: T8-T10. Remember: no work at the top level of this file, only the DAG definition.
+from urbancart import parsing
+import pendulum
+from airflow.sdk import DAG, task
+
+TZ = ZoneInfo("Asia/Tashkent")
+
+default_args = {
+    "owner": "data-team",
+    "retries": 2,
+    "retry_delay": pendulum.duration(minutes=5),
+}
+
+def business_date_of_run(logical_date) -> dt.date:
+    local = logical_date.astimezone(TZ)
+    run_day = dt.date(local.year, local.month, local.day)
+    return run_day - dt.timedelta(days=1)
+
+with DAG(
+    dag_id="urbancart_daily",
+    schedule="0 6 * * *",
+    start_date=pendulum.datetime(2026, 12, 2, tz="Asia/Tashkent"),
+    end_date=pendulum.datetime(2026, 12, 15, 6, tz="Asia/Tashkent"),
+    catchup=True,
+    max_active_runs=1,
+    default_args=default_args,
+    tags=["urbancart"],
+) as dag:
+
+    @task
+    def show_business_date(logical_date=None):
+        business_date = business_date_of_run(logical_date)
+        print("logical date :", logical_date)
+        print("business date:", business_date)
+
+    show_business_date()
